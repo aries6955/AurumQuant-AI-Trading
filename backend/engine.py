@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import random
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -108,7 +109,8 @@ class TradingEngine:
                 await self._evaluate_open_orders()
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as exc:
+                print(f"[engine] 价格/订单循环异常: {exc!r}", file=sys.stderr, flush=True)
                 await asyncio.sleep(2.0)
 
     async def _strategy_scheduler_loop(self) -> None:
@@ -124,7 +126,8 @@ class TradingEngine:
                     await self.run_strategy_cycle()
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as exc:
+                print(f"[engine] 策略调度循环异常: {exc!r}", file=sys.stderr, flush=True)
                 await asyncio.sleep(3.0)
 
     async def _evaluate_open_orders(self) -> None:

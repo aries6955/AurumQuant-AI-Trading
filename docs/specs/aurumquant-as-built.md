@@ -100,7 +100,8 @@ SSE 消息类型: `connected`、`prices_batch`、`price_tick`、`ws_status`、`f
 
 ## 8. 现状缺口(事实记录,不含承诺)
 
-- `server.ts` 以 `python3` 启动后端,Windows 上没有该别名;且未监听子进程 `error` 事件。
-- 无任何自动化测试、无 `requirements.txt`、无 `README.md`。
 - 门禁可被关闭,关闭期间任何能访问 3000 端口的客户端都可读写全部配置与凭证。
-- `src/types.ts` 是前后端唯一的契约来源,Python 侧无类型校验。
+- `src/types.ts` 是前后端唯一的契约来源,Python 侧无类型校验,接口字段漂移只能靠测试发现。
+- 后端 Python 侧无第三方依赖与 `requirements.txt`;测试为 `backend/test_core.py`(stdlib unittest)与 `scripts/verify.py`(端到端)。
+- 交易信号、行情在 Dry-Run 下是随机/游走产生,`logic_rules` 只是文字说明。
+- 实盘下单只实现 Binance 现货 MARKET 单一条路径。

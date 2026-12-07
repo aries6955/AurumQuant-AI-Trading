@@ -35,7 +35,13 @@ function loadGate(): GateState {
 }
 
 function saveGate(next: GateState): void {
-  fs.writeFileSync(GATE_FILE, JSON.stringify(next), 'utf8');
+  fs.writeFileSync(GATE_FILE, JSON.stringify(next), { encoding: 'utf8', mode: 0o600 });
+  // mode 只在文件新建时生效;Windows 上 chmod 是空操作,失败不影响功能
+  try {
+    fs.chmodSync(GATE_FILE, 0o600);
+  } catch {
+    undefined;
+  }
 }
 
 function hashPassword(password: string): string {
@@ -336,7 +342,7 @@ async function bootstrap(): Promise<void> {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    app.use((_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
