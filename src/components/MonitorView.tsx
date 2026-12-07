@@ -183,7 +183,7 @@ export function MonitorView({
           <div className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
             ${data.risk.current_equity_usdt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div className="text-xs text-stone-600 font-mono tabular-nums mt-1">
+          <div className="text-xs text-stone-600 tabular-nums mt-1">
             初始资金 ${data.risk.initial_equity_usdt.toLocaleString()}
           </div>
         </div>
@@ -202,7 +202,7 @@ export function MonitorView({
               {totalUnrealized.toFixed(2)}
             </span>
             <span
-              className={`text-xs font-mono tabular-nums ${
+              className={`text-xs tabular-nums ${
                 data.risk.daily_realized_pnl >= 0 ? 'text-emerald-700' : 'text-red-700'
               }`}
             >
@@ -210,7 +210,7 @@ export function MonitorView({
               {data.risk.daily_realized_pnl.toFixed(2)} U
             </span>
           </div>
-          <div className="text-xs text-stone-600 font-mono tabular-nums mt-1">
+          <div className="text-xs text-stone-600 tabular-nums mt-1">
             活跃持仓 {openOrders.length} / {data.risk.max_open_orders} 上限
           </div>
         </div>
@@ -432,12 +432,12 @@ export function MonitorView({
                       R:R {sig.risk_reward_ratio}
                     </span>
                     <span className="text-stone-400">·</span>
-                    <span className="font-mono tabular-nums text-stone-500">
+                    <span className="tabular-nums text-stone-500">
                       入场 {sig.entry_price} / 止损 {sig.stop_loss_price} / 止盈 {sig.take_profit_price}
                     </span>
                   </div>
                   <p className="text-xs text-stone-600 leading-relaxed">{sig.audit_reason}</p>
-                  <div className="text-[11.5px] text-stone-500 font-mono tabular-nums">
+                  <div className="text-[11.5px] text-stone-500 tabular-nums">
                     {sig.risk_check_detail} · 审核模型：{sig.llm_model_used} · {sig.created_at.slice(11, 19)}
                   </div>
                 </div>
@@ -512,8 +512,8 @@ export function MonitorView({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-amber-900/10">
-                    <div className="text-[11px] font-mono tabular-nums text-stone-600">
-                      建议参数：{JSON.stringify(rev.suggested_params)}
+                    <div className="text-[11px] text-stone-600">
+                      建议参数：<span className="font-mono tabular-nums">{JSON.stringify(rev.suggested_params)}</span>
                     </div>
                     {rev.status === 'PENDING' && (
                       <div className="flex items-center gap-2">

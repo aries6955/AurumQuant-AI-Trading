@@ -329,7 +329,7 @@ export function ConfigWorkbench({
                         </div>
                       </div>
 
-                      <div className="text-right font-mono tabular-nums text-[11px]">
+                      <div className="text-right tabular-nums text-[11.5px]">
                         <div
                           className={`font-medium ${
                             ex.ws_status === 'WS_CONNECTED'
@@ -351,10 +351,10 @@ export function ConfigWorkbench({
                       </div>
                     </div>
 
-                    <div className="rounded-lg bg-[#FAF8F4] border border-amber-900/10 p-3 text-[11px] space-y-1 text-stone-600 font-mono">
-                      <div className="truncate">REST: {ex.rest_url}</div>
-                      <div className="truncate">WS: {ex.ws_url}</div>
-                      <div className="text-stone-500 font-sans">
+                    <div className="rounded-lg bg-[#FAF8F4] border border-amber-900/10 p-3 text-[11.5px] space-y-1 text-stone-600">
+                      <div className="truncate font-mono">REST: {ex.rest_url}</div>
+                      <div className="truncate font-mono">WS: {ex.ws_url}</div>
+                      <div className="text-stone-600">
                         已配置字段：{configuredKeys.length > 0 ? configuredKeys.join(', ') : '尚未填写 API 密钥（Dry-Run 可正常演练）'}
                       </div>
                     </div>
@@ -591,7 +591,7 @@ export function ConfigWorkbench({
           </div>
 
           {llmTestOutput && (
-            <div className="rounded-lg bg-[#FAF8F4] border border-amber-900/15 px-3.5 py-2.5 text-xs text-stone-700 font-mono">
+            <div className="rounded-lg bg-[#FAF8F4] border border-amber-900/15 px-3.5 py-2.5 text-xs text-stone-700 tabular-nums">
               {llmTestOutput}
             </div>
           )}
@@ -1015,8 +1015,8 @@ export function ConfigWorkbench({
 
               <div className="rounded-lg bg-[#FAF8F4] border border-amber-900/10 px-3.5 py-2.5 text-[11px] text-stone-600 space-y-1">
                 <div>{currentSchema.description}</div>
-                <div className="text-[10px] text-stone-400 font-mono">
-                  CCXT Schema ID: {currentSchema.ccxt_id || currentSchema.code} · 底层采用 Python 异步原生 REST/WS 客户端对接
+                <div className="text-[11px] text-stone-500">
+                  CCXT Schema ID: <span className="font-mono">{currentSchema.ccxt_id || currentSchema.code}</span> · 底层采用 Python 异步原生 REST/WS 客户端对接
                 </div>
               </div>
 

@@ -244,9 +244,12 @@ export default function App() {
             </div>
             <div className="text-stone-600 flex items-center justify-between">
               <TermHint termKey="ws_connection" label="WS 通道" />
-              <span className="font-mono tabular-nums text-stone-900">
-                {data.exchanges.filter((e) => e.ws_status === 'WS_CONNECTED').length}/
-                {data.exchanges.filter((e) => e.is_enabled).length} 在线
+              <span className="tabular-nums text-stone-900">
+                <span className="font-mono">
+                  {data.exchanges.filter((e) => e.ws_status === 'WS_CONNECTED').length}/
+                  {data.exchanges.filter((e) => e.is_enabled).length}
+                </span>{' '}
+                在线
               </span>
             </div>
             <div className="text-stone-600 flex items-center justify-between">

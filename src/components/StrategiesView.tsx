@@ -211,7 +211,9 @@ export function StrategiesView({
                   <div className="text-xs text-stone-600 space-y-1.5 pt-2 border-t border-amber-900/10">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-stone-500">目标交易对 (③)</span>
-                      <span className="font-mono text-stone-800">{strat.pairs.join(', ') || '未指定'}</span>
+                      <span className={strat.pairs.length > 0 ? 'font-mono text-stone-800' : 'text-stone-500'}>
+                        {strat.pairs.join(', ') || '未指定'}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-stone-500">绑定交易所 ({strat.exchange_ids.length})</span>
@@ -229,8 +231,8 @@ export function StrategiesView({
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-amber-900/10">
-                  <div className="text-xs font-mono tabular-nums">
-                    <span className={strat.total_pnl >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                  <div className="text-xs tabular-nums">
+                    <span className={strat.total_pnl >= 0 ? 'font-mono text-emerald-700 font-semibold' : 'font-mono text-red-700 font-semibold'}>
                       {strat.total_pnl >= 0 ? '+' : ''}
                       {strat.total_pnl.toFixed(2)} U
                     </span>

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-display: 'Outfit', 'Noto Sans SC', 'Plus Jakarta Sans', 'PingFang SC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
 :root {
   --bg-canvas: #FAF8F4;
   --bg-sidebar: #F6F1E7;
@@ -20,7 +26,7 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-family: var(--font-sans);
     font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -28,12 +34,12 @@
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Outfit', 'Noto Sans SC', 'Plus Jakarta Sans', 'PingFang SC', sans-serif;
+    font-family: var(--font-display);
     text-wrap: balance;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 1;
   }
@@ -55,15 +61,6 @@
 }
 
 /* Sleek Financial Amber Flowing-Light Effects (Compositor-Friendly) */
-@keyframes flow-dash {
-  from {
-    stroke-dashoffset: 180;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 @keyframes amber-sweep {
   0% {
     transform: translateX(-125%) skewX(-18deg);
@@ -79,21 +76,6 @@
     transform: translateX(225%) skewX(-18deg);
     opacity: 0;
   }
-}
-
-.amber-flow-line-calm {
-  stroke-dasharray: 10 18;
-  animation: flow-dash 3.4s linear infinite;
-}
-
-.amber-flow-line-fast {
-  stroke-dasharray: 14 14;
-  animation: flow-dash 1.35s linear infinite;
-}
-
-.amber-flow-line-constraint {
-  stroke-dasharray: 6 7;
-  animation: flow-dash 4.8s linear infinite;
 }
 
 .amber-sheen-card {
@@ -126,11 +108,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .amber-flow-line-calm,
-  .amber-flow-line-fast,
-  .amber-flow-line-constraint,
   .amber-sheen-active::after,
   .amber-sheen-hover:hover::after {
     animation: none !important;
+  }
+  .topology-pulse-layer {
+    display: none;
   }
 }
