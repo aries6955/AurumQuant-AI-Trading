@@ -127,6 +127,12 @@ export default function App() {
       es.onerror = () => {
         setSseConnected(false);
         es?.close();
+        // 会话过期时 SSE 会一直重连,探测一次门禁状态,确认了就跳登录页
+        fetch('/api/gate')
+          .then((r) => {
+            if (r.status === 401) window.location.assign('/gate');
+          })
+          .catch(() => undefined);
         retryTimer = setTimeout(connect, 3000);
       };
     };

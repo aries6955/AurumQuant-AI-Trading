@@ -120,7 +120,7 @@ async def _invoke_llm(
 
     res = await asyncio.to_thread(
         _call_gemini_bridge_sync,
-        llm_cfg.get("model_name", "gemini-4-hydrogen"),
+        llm_cfg.get("model_name", "gemini-2.5-flash"),
         llm_cfg.get("thinking_level", "MEDIUM"),
         system_instruction,
         prompt,
@@ -141,7 +141,7 @@ async def audit_signal(
     """① 策略信号 · 开单审核: Combines ⑤ risk rules + LLM quantitative audit."""
     rr = float(signal["risk_reward_ratio"])
     min_rr = float(risk_cfg["min_risk_reward"])
-    model_used = llm_cfg.get("model_name", "gemini-4-hydrogen")
+    model_used = llm_cfg.get("model_name", "gemini-2.5-flash")
 
     if not llm_cfg.get("enable_order_audit", True):
         approved = rr >= min_rr
@@ -197,7 +197,7 @@ async def review_stop_loss(
     cur_tp = float(params.get("take_profit_pct", 2.6))
     cur_atr = float(params.get("atr_multiplier", 1.5))
     cur_sens = float(params.get("signal_sensitivity", 0.72))
-    model_used = llm_cfg.get("model_name", "gemini-4-hydrogen")
+    model_used = llm_cfg.get("model_name", "gemini-2.5-flash")
 
     prompt = (
         "以下订单刚刚触发止损，请执行④复盘分析并给出参数迭代建议。\n"
@@ -269,7 +269,7 @@ async def iterate_strategy_with_llm(
     cur_tf = strategy.get("timeframe", "15m")
     cur_type = strategy.get("strategy_type", "EMA_MOMENTUM")
     cur_rules = strategy.get("logic_rules", "")
-    model_used = llm_cfg.get("model_name", "gemini-4-hydrogen")
+    model_used = llm_cfg.get("model_name", "gemini-2.5-flash")
 
     prompt = (
         "请根据以下止损复盘归因以及用户的明确修改意见，直接对策略进行迭代升级。\n"

@@ -487,7 +487,7 @@ export function ConfigWorkbench({
                     ...llmForm,
                     provider: e.target.value as 'gemini' | 'openai_compatible',
                     model_name:
-                      e.target.value === 'gemini' ? 'gemini-4-hydrogen' : 'gpt-4o-mini',
+                      e.target.value === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini',
                   })
                 }
                 className="w-full px-3 py-2 rounded-lg border border-amber-900/20 bg-white text-xs text-stone-900"
@@ -513,7 +513,7 @@ export function ConfigWorkbench({
                   onChange={(e) => setLlmForm({ ...llmForm, model_name: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-amber-900/20 bg-white text-xs text-stone-900"
                 >
-                  <option value="gemini-4-hydrogen">gemini-4-hydrogen（高速均衡，推荐）</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash（高速均衡，推荐）</option>
                   <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite（超低延迟）</option>
                   <option value="gemini-4-neon">gemini-4-neon（复杂推理）</option>
                 </select>

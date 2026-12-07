@@ -2,6 +2,8 @@ import http.cookiejar
 import json
 import os
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -32,10 +34,10 @@ def record(name: str, ok: bool, detail: str) -> None:
     print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}")
 
 
-def call(method: str, path: str, body=None, timeout: int = 30):
+def call(method: str, path: str, body=None, timeout: int = 30, base: str = ""):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(
-        BASE + path,
+        (base or BASE) + path,
         data=data,
         method=method,
         headers={"Content-Type": "application/json"} if data else {},
@@ -52,6 +54,20 @@ def as_json(raw: bytes):
     return json.loads(raw.decode("utf-8"))
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def peek(path: str, base: str = "") -> tuple:
+    probe = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
+    try:
+        with probe.open((base or BASE) + path, timeout=10) as resp:
+            return resp.status, dict(resp.headers)
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers)
+
+
 def run(cmd: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         cmd, cwd=ROOT, shell=True, capture_output=True, text=True,
@@ -59,18 +75,24 @@ def run(cmd: str) -> subprocess.CompletedProcess:
     )
 
 
-def wait_ready(proc: subprocess.Popen, seconds: int = 45) -> bool:
+def wait_ready(proc: subprocess.Popen, seconds: int = 45, base: str = "") -> bool:
     deadline = time.time() + seconds
     while time.time() < deadline:
         if proc.poll() is not None:
             return False
         try:
-            with opener.open(BASE + "/api/health", timeout=2) as resp:
+            with opener.open((base or BASE) + "/api/health", timeout=2) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
             time.sleep(0.5)
     return False
+
+
+def port_busy(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(0.3)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
 def stop(proc: subprocess.Popen) -> None:
@@ -79,16 +101,57 @@ def stop(proc: subprocess.Popen) -> None:
     if os.name == "nt":
         subprocess.run(f"taskkill /F /T /PID {proc.pid}", shell=True, capture_output=True)
     else:
-        proc.terminate()
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         proc.kill()
 
 
+def prod_check(npm: str, npx: str) -> None:
+    build = run(f'"{npm}" run build')
+    record("npm run build", build.returncode == 0, f"exit={build.returncode}")
+    if build.returncode != 0:
+        return
+
+    port, pyport = 3113, 8113
+    base = f"http://127.0.0.1:{port}"
+    env = dict(os.environ)
+    env.update(
+        {
+            "NODE_ENV": "production",
+            "PORT": str(port),
+            "PYTHON_BACKEND_PORT": str(pyport),
+            "PYTHON_BIN": sys.executable,
+            "TRADING_DB_PATH": os.path.join(tempfile.mkdtemp(prefix="aurum-prod-"), "prod.db"),
+            "GATE_FILE": os.path.join(tempfile.mkdtemp(prefix="aurum-prodgate-"), ".access.json"),
+        }
+    )
+    for port in (port, pyport):
+        if port_busy(port):
+            record("生产端口占用检查", False, f"127.0.0.1:{port} 已被占用")
+            return
+    proc = subprocess.Popen(
+        f'"{npx}" tsx server.ts', cwd=ROOT, shell=True, env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"),
+    )
+    try:
+        if not wait_ready(proc, base=base):
+            record("生产模式启动", False, "45s 内 /api/health 未就绪")
+            return
+        record("生产模式启动", True, base)
+        for path in ("/", "/monitor"):
+            code, _, _ = call("GET", path, base=base)
+            record(f"生产模式 GET {path}", code == 200, f"expect=200 got={code}")
+    finally:
+        stop(proc)
+
+
 def main() -> int:
     global opener
     npx = shutil.which("npx") or "npx"
+    npm = shutil.which("npm") or "npm"
     tsc = run(f'"{npx}" tsc --noEmit')
     record("tsc --noEmit", tsc.returncode == 0, f"exit={tsc.returncode} {tsc.stdout[-200:]}{tsc.stderr[-200:]}")
 
@@ -112,10 +175,14 @@ def main() -> int:
         }
     )
     env.pop("NODE_ENV", None)
+    for port in (PORT, PY_PORT):
+        if port_busy(port):
+            record("端口占用检查", False, f"127.0.0.1:{port} 已被占用,先停掉旧进程再跑")
+            return 1
     proc = subprocess.Popen(
         f'"{npx}" tsx server.ts', cwd=ROOT, shell=True, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"),
     )
     try:
         if not wait_ready(proc):
@@ -163,6 +230,10 @@ def main() -> int:
         code, _, _ = call("GET", "/gate")
         record("GET /gate 登录页", code == 200, f"expect=200 got={code}")
 
+        status, headers = peek("/")
+        record("门禁开启后 GET / 重定向", status == 302 and headers.get("Location") == "/gate",
+               f"expect=302->/gate got={status} {headers.get('Location')}")
+
         opener = fresh_opener()
         code, _, _ = call("GET", "/api/snapshot")
         record("未登录 GET /api/snapshot 状态码", code == 401, f"expect=401 got={code}")
@@ -184,6 +255,8 @@ def main() -> int:
         record("关闭后免密 GET /api/snapshot", code == 200, f"expect=200 got={code}")
     finally:
         stop(proc)
+
+    prod_check(npm, npx)
 
     failed = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(failed)}/{len(results)} 通过")

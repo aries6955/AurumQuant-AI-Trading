@@ -16,6 +16,7 @@ from typing import Any, Callable, Coroutine, Dict, Optional, Tuple
 import db
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+_MAX_FRAME_BYTES = 1024 * 1024
 _BLOCKED_HOSTS = {"169.254.169.254", "metadata.google.internal"}
 
 
@@ -175,6 +176,8 @@ class AsyncWebSocketClient:
         elif length == 127:
             ext = await asyncio.wait_for(self.reader.readexactly(8), timeout=read_timeout)
             length = struct.unpack("!Q", ext)[0]
+        if length > _MAX_FRAME_BYTES:
+            raise ConnectionError(f"WS 帧过大({length} 字节),超过 {_MAX_FRAME_BYTES} 上限")
         mask_key = await asyncio.wait_for(self.reader.readexactly(4), timeout=read_timeout) if masked else b""
         payload = await asyncio.wait_for(self.reader.readexactly(length), timeout=read_timeout) if length else b""
         if masked and mask_key:

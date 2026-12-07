@@ -117,8 +117,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                         sync_q.put(item)
                     except asyncio.TimeoutError:
                         continue
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[python-engine] SSE 事件泵异常: {exc!r}", file=sys.stderr, flush=True)
             finally:
                 engine.unsubscribe(async_q)
 
