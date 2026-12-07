@@ -1,0 +1,6 @@
+{
+  "name": "AurumQuant AI Trading",
+  "description": "Python 异步闭环 AI Trading 系统与浅色金融琥珀流光控制台，支持六大决策闭环监控、多交易所策略编排、Dry-Run/实盘双模式、WS 稳定长连接与全链路 LLM 智能审核复盘。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
