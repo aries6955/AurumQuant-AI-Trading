@@ -1,3 +1,4 @@
+import http.cookiejar
 import json
 import os
 import shutil
@@ -16,6 +17,16 @@ BASE = f"http://127.0.0.1:{PORT}"
 results = []
 
 
+def fresh_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+    )
+
+
+opener = fresh_opener()
+
+
 def record(name: str, ok: bool, detail: str) -> None:
     results.append((name, ok, detail))
     print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}")
@@ -30,7 +41,7 @@ def call(method: str, path: str, body=None, timeout: int = 30):
         headers={"Content-Type": "application/json"} if data else {},
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read()
             return resp.status, resp.headers.get("Content-Type", ""), raw
     except urllib.error.HTTPError as exc:
@@ -54,7 +65,7 @@ def wait_ready(proc: subprocess.Popen, seconds: int = 45) -> bool:
         if proc.poll() is not None:
             return False
         try:
-            with urllib.request.urlopen(BASE + "/api/health", timeout=2) as resp:
+            with opener.open(BASE + "/api/health", timeout=2) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
@@ -76,6 +87,7 @@ def stop(proc: subprocess.Popen) -> None:
 
 
 def main() -> int:
+    global opener
     npx = shutil.which("npx") or "npx"
     tsc = run(f'"{npx}" tsc --noEmit')
     record("tsc --noEmit", tsc.returncode == 0, f"exit={tsc.returncode} {tsc.stdout[-200:]}{tsc.stderr[-200:]}")
@@ -95,6 +107,7 @@ def main() -> int:
             "PYTHON_BACKEND_PORT": str(PY_PORT),
             "PYTHON_BIN": sys.executable,
             "TRADING_DB_PATH": os.path.join(tempfile.mkdtemp(prefix="aurum-verify-"), "verify.db"),
+            "GATE_FILE": os.path.join(tempfile.mkdtemp(prefix="aurum-gate-"), ".access.json"),
             "DISABLE_HMR": "true",
         }
     )
@@ -140,6 +153,35 @@ def main() -> int:
 
         code, _, _ = call("POST", "/api/orders/ord-does-not-exist/close", {})
         record("POST 不存在订单平仓 状态码", code == 404, f"expect=404 got={code}")
+
+        code, _, raw = call("GET", "/api/gate")
+        record("GET /api/gate 默认关闭", code == 200 and as_json(raw)["enabled"] is False, f"expect=200/False got={code} {raw[:80]}")
+
+        code, _, raw = call("POST", "/api/gate", {"enabled": True, "password": "verify-pass"})
+        record("POST /api/gate 开启密码", code == 200 and as_json(raw)["enabled"] is True, f"expect=200/True got={code} {raw[:80]}")
+
+        code, _, _ = call("GET", "/gate")
+        record("GET /gate 登录页", code == 200, f"expect=200 got={code}")
+
+        opener = fresh_opener()
+        code, _, _ = call("GET", "/api/snapshot")
+        record("未登录 GET /api/snapshot 状态码", code == 401, f"expect=401 got={code}")
+
+        code, _, _ = call("POST", "/api/gate/login", {"password": "wrong-pass"})
+        record("错误密码登录 状态码", code == 401, f"expect=401 got={code}")
+
+        code, _, _ = call("POST", "/api/gate/login", {"password": "verify-pass"})
+        record("正确密码登录 状态码", code == 200, f"expect=200 got={code}")
+
+        code, _, _ = call("GET", "/api/snapshot")
+        record("登录后 GET /api/snapshot", code == 200, f"expect=200 got={code}")
+
+        code, _, _ = call("POST", "/api/gate", {"enabled": False})
+        record("POST /api/gate 关闭密码", code == 200, f"expect=200 got={code}")
+
+        opener = fresh_opener()
+        code, _, _ = call("GET", "/api/snapshot")
+        record("关闭后免密 GET /api/snapshot", code == 200, f"expect=200 got={code}")
     finally:
         stop(proc)
 

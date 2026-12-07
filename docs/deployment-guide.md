@@ -52,7 +52,8 @@ sudo -u aurumquant vi /opt/aurumquant/app/.env
 | `TRADING_DB_PATH` | `/var/lib/aurumquant/trading.db` | 独立目录,便于备份与权限隔离 |
 | `APP_URL` | `https://your-domain` | 反代域名 |
 | `GEMINI_API_KEY` | 真实密钥 | 不填则审核退化为规则兜底 |
-| `AUTH_USERNAME` / `AUTH_PASSWORD` | 非空 | 鉴权实现后缺失将拒绝启动 |
+
+访问口令不在环境变量里:上线后在控制台「连接与系统配置 → Gateway → 访问密码」开启,状态落在 `/opt/aurumquant/app/.access.json`,该文件已在 `.gitignore`。**上公网前必须开启**,否则等于公开控制台(能改 API key、能下单)。
 
 上传前自检:角色不是开发、数据库不指向本机临时路径、必填键不为空、`.env` 权限 600。`.env` 已在 `.gitignore`,永不进 Git。
 
@@ -144,6 +145,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://your-domain.example/api/health
 ss -lntp | grep -E ":3000|:8001" | grep -v 127.0.0.1
 # 5) 日志末尾没有启动失败
 sudo journalctl -u aurumquant -n 50 --no-pager | tail -20
+# 6) 访问口令已开启:未带 cookie 访问 API 必须是 401
+curl -s -o /dev/null -w "%{http_code}\n" https://your-domain.example/api/snapshot
 ```
 
 Web 入口另测:浏览器打开 `https://your-domain.example/` 应返回 200 并渲染拓扑页,行情数字在跳动(SSE 通)。
@@ -163,6 +166,12 @@ sudo systemctl stop aurumquant
 sudo cp /var/backups/aurumquant/trading-<date>.db /var/lib/aurumquant/trading.db
 sudo chown aurumquant:aurumquant /var/lib/aurumquant/trading.db
 sudo systemctl start aurumquant
+```
+
+`.access.json`(访问口令哈希)与数据库一起备份,恢复时一并放回,否则门禁状态退回关闭:
+
+```bash
+cp /opt/aurumquant/app/.access.json /var/backups/aurumquant/access-$(date +%F).json
 ```
 
 ## 9. 升级

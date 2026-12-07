@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +17,75 @@ const PYTHON_PORT = Number(process.env.PYTHON_BACKEND_PORT || 8001);
 // Windows 没有 python3 别名,可用 PYTHON_BIN 指向 .venv 里的解释器
 const PYTHON_BIN =
   process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
+
+// 访问密码门禁:状态存项目根 .access.json,已被 .gitignore 覆盖
+const GATE_FILE = process.env.GATE_FILE || path.resolve(__dirname, '.access.json');
+const GATE_TTL_MS = 12 * 60 * 60 * 1000;
+const gateSessions = new Map<string, number>();
+
+type GateState = { enabled: boolean; hash: string };
+
+function loadGate(): GateState {
+  try {
+    const raw = JSON.parse(fs.readFileSync(GATE_FILE, 'utf8'));
+    return { enabled: Boolean(raw.enabled), hash: String(raw.hash || '') };
+  } catch {
+    return { enabled: false, hash: '' };
+  }
+}
+
+function saveGate(next: GateState): void {
+  fs.writeFileSync(GATE_FILE, JSON.stringify(next), 'utf8');
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.pbkdf2Sync(password, salt, 120000, 32, 'sha256').toString('hex');
+  return `pbkdf2$120000$${salt}$${derived}`;
+}
+
+function verifyPassword(password: string, stored: string): boolean {
+  const [algo, iterations, salt, expected] = stored.split('$');
+  if (algo !== 'pbkdf2' || !iterations || !salt || !expected) return false;
+  const derived = crypto.pbkdf2Sync(password, salt, Number(iterations), 32, 'sha256').toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(derived, 'hex'), Buffer.from(expected, 'hex'));
+}
+
+function sessionAlive(req: Request): boolean {
+  const match = /(?:^|;\s*)aurum_gate=([0-9a-f]+)/.exec(req.headers.cookie || '');
+  if (!match) return false;
+  const expiresAt = gateSessions.get(match[1]);
+  if (!expiresAt) return false;
+  if (expiresAt < Date.now()) {
+    gateSessions.delete(match[1]);
+    return false;
+  }
+  return true;
+}
+
+function openSession(res: Response): void {
+  const token = crypto.randomBytes(24).toString('hex');
+  gateSessions.set(token, Date.now() + GATE_TTL_MS);
+  res.setHeader('Set-Cookie', `aurum_gate=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${GATE_TTL_MS / 1000}`);
+}
+
+const GATE_PAGE = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>访问验证 · AurumQuant</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF8F4;color:#1c1917;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}</style>
+</head><body><form id="f" style="width:300px;padding:28px;border:1px solid rgba(120,53,15,.15);border-radius:16px;background:#FFFDF9">
+<div style="font-size:16px;font-weight:700">AurumQuant</div>
+<div style="margin:2px 0 18px;font-size:12px;color:#b45309">输入访问密码</div>
+<input id="p" type="password" autocomplete="current-password" required autofocus
+ style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(120,53,15,.2);border-radius:9px;font-size:13px">
+<p id="e" style="min-height:18px;margin:8px 0 0;font-size:12px;color:#b91c1c"></p>
+<button type="submit" style="width:100%;margin-top:6px;padding:10px;border:0;border-radius:9px;background:#d97706;color:#fff;font-size:13px;font-weight:600;cursor:pointer">进入控制台</button>
+</form><script>
+document.getElementById('f').addEventListener('submit',async(e)=>{e.preventDefault();
+const p=document.getElementById('p'),err=document.getElementById('e');err.textContent='';
+const r=await fetch('/api/gate/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p.value})});
+if(r.ok){location.href='/';return}
+const d=await r.json().catch(()=>({}));err.textContent=d.error||'验证失败';p.select();});
+</script></body></html>`;
 
 let pythonProc: ChildProcess | null = null;
 let shuttingDown = false;
@@ -183,6 +254,73 @@ async function bootstrap(): Promise<void> {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(200).json({ ok: false, error: msg });
     }
+  });
+
+  let gate = loadGate();
+
+  app.get('/gate', (_req: Request, res: Response) => {
+    res.type('html').send(GATE_PAGE);
+  });
+
+  app.post('/api/gate/login', express.json({ limit: '4kb' }), (req: Request, res: Response) => {
+    if (!(gate.enabled && gate.hash)) {
+      res.status(200).json({ ok: true, enabled: false });
+      return;
+    }
+    const password = String(req.body?.password || '');
+    if (!password || !verifyPassword(password, gate.hash)) {
+      res.status(401).json({ error: '密码不正确' });
+      return;
+    }
+    openSession(res);
+    res.status(200).json({ ok: true });
+  });
+
+  app.post('/api/gate/logout', (_req: Request, res: Response) => {
+    gateSessions.clear();
+    res.setHeader('Set-Cookie', 'aurum_gate=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+    res.status(200).json({ ok: true });
+  });
+
+  app.use((req: Request, res: Response, next: () => void) => {
+    if (!(gate.enabled && gate.hash) || sessionAlive(req)) {
+      next();
+      return;
+    }
+    if (req.path === '/api/health' || req.path === '/gate') {
+      next();
+      return;
+    }
+    if (req.path.startsWith('/api/')) {
+      res.status(401).json({ error: '未登录或会话已过期，请重新登录' });
+      return;
+    }
+    if (req.method === 'GET' && !req.path.includes('.')) {
+      res.redirect('/gate');
+      return;
+    }
+    next();
+  });
+
+  app.get('/api/gate', (_req: Request, res: Response) => {
+    res.json({ enabled: Boolean(gate.enabled && gate.hash), has_password: Boolean(gate.hash) });
+  });
+
+  app.post('/api/gate', express.json({ limit: '4kb' }), (req: Request, res: Response) => {
+    const enabled = Boolean(req.body?.enabled);
+    const password = String(req.body?.password || '');
+    if (enabled && !password && !gate.hash) {
+      res.status(400).json({ error: '开启访问密码前请先设置密码' });
+      return;
+    }
+    if (password && password.length < 4) {
+      res.status(400).json({ error: '密码至少 4 位' });
+      return;
+    }
+    gate = { enabled, hash: password ? hashPassword(password) : gate.hash };
+    saveGate(gate);
+    openSession(res);
+    res.json({ ok: true, enabled: Boolean(gate.enabled && gate.hash), has_password: Boolean(gate.hash) });
   });
 
   // Transparently proxy all /api/* endpoints (including /api/stream SSE) to Python 3.11 engine

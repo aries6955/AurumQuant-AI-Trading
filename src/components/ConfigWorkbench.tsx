@@ -62,6 +62,45 @@ export function ConfigWorkbench({
     setSubTab(initialSubTab);
   }, [initialSubTab]);
 
+  // ---------- Access Gate States ----------
+  const [gateOn, setGateOn] = useState(false);
+  const [gateHasPassword, setGateHasPassword] = useState(false);
+  const [gatePassword, setGatePassword] = useState('');
+  const [gateSaving, setGateSaving] = useState(false);
+  const [gateMsg, setGateMsg] = useState('');
+
+  useEffect(() => {
+    fetch('/api/gate')
+      .then((r) => r.json())
+      .then((d) => {
+        setGateOn(Boolean(d.enabled));
+        setGateHasPassword(Boolean(d.has_password));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleSaveGate = async (nextEnabled: boolean) => {
+    setGateSaving(true);
+    setGateMsg('');
+    try {
+      const res = await fetch('/api/gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextEnabled, password: gatePassword }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d?.error || '保存失败');
+      setGateOn(Boolean(d.enabled));
+      setGateHasPassword(Boolean(d.has_password));
+      setGatePassword('');
+      setGateMsg(nextEnabled ? '已开启，访问页面需输入密码' : '已关闭，访问不再需要密码');
+    } catch (err) {
+      setGateMsg(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setGateSaving(false);
+    }
+  };
+
   // ---------- Exchange Drawer States ----------
   const [exDrawerOpen, setExDrawerOpen] = useState(false);
   const [editingEx, setEditingEx] = useState<ExchangeConfig | null>(null);
@@ -676,6 +715,50 @@ export function ConfigWorkbench({
                 />
               </div>
             </div>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            <div className="border-b border-amber-900/10 pb-3">
+              <h3 className="text-sm font-semibold text-stone-900">访问密码</h3>
+              <p className="text-xs text-stone-500 mt-0.5">
+                开启后打开页面需先输入密码；密码只存本机 .access.json（PBKDF2 哈希），忘记可删除该文件重置
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-[220px]">
+                <label className="block text-xs font-medium text-stone-700 mb-1.5">
+                  {gateHasPassword ? '修改密码（留空则保持不变）' : '设置密码（至少 4 位）'}
+                </label>
+                <input
+                  type="password"
+                  value={gatePassword}
+                  onChange={(e) => setGatePassword(e.target.value)}
+                  placeholder="••••••"
+                  autoComplete="new-password"
+                  className="w-full px-3 py-2 rounded-lg border border-amber-900/20 bg-white text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={gateSaving}
+                onClick={() => handleSaveGate(true)}
+                className="px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+              >
+                {gateSaving ? '保存中...' : gateOn ? '更新密码' : '开启密码保护'}
+              </button>
+              <button
+                type="button"
+                disabled={gateSaving || !gateOn}
+                onClick={() => handleSaveGate(false)}
+                className="px-4 py-2 rounded-lg border border-amber-900/20 text-stone-700 text-xs font-medium hover:bg-[#EFE7DA] disabled:opacity-40 cursor-pointer"
+              >
+                关闭密码保护
+              </button>
+              <span className={`text-xs ${gateOn ? 'text-emerald-700' : 'text-stone-500'}`}>
+                {gateOn ? '当前：已开启' : '当前：未开启'}
+              </span>
+            </div>
+            {gateMsg && <p className="text-xs text-amber-800">{gateMsg}</p>}
           </div>
 
           <div className="space-y-4 pt-2">

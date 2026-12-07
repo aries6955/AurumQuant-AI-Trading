@@ -23,6 +23,10 @@ async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
     ...options,
   });
   const data = await res.json();
+  if (res.status === 401) {
+    window.location.assign('/gate');
+    throw new Error('需要先输入访问密码');
+  }
   if (!res.ok) {
     throw new Error(data?.error || `请求失败 (${res.status})`);
   }
