@@ -1,0 +1,8 @@
+- docs/specs/aurumquant-as-built.md
+- docs/specs/local-run-and-simple-auth.md
+- docs/out-of-scope/local-run-and-simple-auth.md
+- docs/adr/0001-simple-single-account-auth.md
+- docs/adr/0002-stack-and-directory-boundaries.md
+- docs/deployment-guide.md
+- scripts/verify.py
+- backend/test_core.py

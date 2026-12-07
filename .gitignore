@@ -11,3 +11,7 @@ coverage/
 *.db-shm
 __pycache__/
 *.pyc
+.venv/
+*.pem
+*.key
+*.p12

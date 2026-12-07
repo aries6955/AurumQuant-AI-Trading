@@ -10,7 +10,11 @@ dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
 const PYTHON_PORT = Number(process.env.PYTHON_BACKEND_PORT || 8001);
+// Windows 没有 python3 别名,可用 PYTHON_BIN 指向 .venv 里的解释器
+const PYTHON_BIN =
+  process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
 
 let pythonProc: ChildProcess | null = null;
 let shuttingDown = false;
@@ -18,7 +22,7 @@ let shuttingDown = false;
 function startPythonBackend(): void {
   if (shuttingDown) return;
   const scriptPath = path.resolve(__dirname, 'backend', 'app.py');
-  pythonProc = spawn('python3', ['-u', scriptPath], {
+  pythonProc = spawn(PYTHON_BIN, ['-u', scriptPath], {
     cwd: __dirname,
     env: {
       ...process.env,
@@ -33,6 +37,11 @@ function startPythonBackend(): void {
   });
   pythonProc.stderr?.on('data', (chunk: Buffer) => {
     process.stderr.write(chunk);
+  });
+
+  pythonProc.on('error', (err: Error) => {
+    console.error(`[gateway] 无法启动 Python 解释器 "${PYTHON_BIN}": ${err.message}`);
+    console.error('[gateway] 请安装 Python 3,或用 PYTHON_BIN 指向解释器路径(例如 .venv/Scripts/python.exe)');
   });
 
   pythonProc.on('exit', (code) => {
@@ -194,8 +203,8 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[gateway] Web + Python proxy listening on http://0.0.0.0:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`[gateway] Web + Python proxy listening on http://${HOST}:${PORT}`);
   });
 
   const cleanup = () => {
