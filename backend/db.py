@@ -100,7 +100,7 @@ def init_db() -> None:
                 CREATE TABLE IF NOT EXISTS llm_configs (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     provider TEXT NOT NULL DEFAULT 'gemini',
-                    model_name TEXT NOT NULL DEFAULT 'gemini-4-hydrogen',
+                    model_name TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
                     endpoint_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
                     custom_api_key TEXT NOT NULL DEFAULT '',
                     thinking_level TEXT NOT NULL DEFAULT 'MEDIUM',
@@ -241,6 +241,7 @@ def _ensure_migrations(conn: sqlite3.Connection) -> None:
         "strat-breakout": "价格有效突破近 20 根 K 线布林带上下轨并伴随 ATR 扩张时顺突破方向建仓，回踩中轨离场。",
         "strat-reversion": "价格偏离布林均值超过 2.0 倍标准差且 RSI 进入超买/超卖区间时轻仓逆势均值回归。",
     }
+    conn.execute("UPDATE llm_configs SET model_name = 'gemini-2.5-flash' WHERE model_name = 'gemini-4-hydrogen'")
     for sid, rules in default_rules.items():
         conn.execute("UPDATE strategies SET logic_rules = ? WHERE id = ? AND logic_rules = ''", (rules, sid))
     conn.commit()
@@ -280,7 +281,7 @@ def _seed_defaults(conn: sqlite3.Connection) -> None:
                 id, provider, model_name, endpoint_url, custom_api_key, thinking_level,
                 audit_prompt, review_prompt, enable_order_audit, enable_post_review,
                 enable_strategy_iter, updated_at
-            ) VALUES (1, 'gemini', 'gemini-4-hydrogen', 'https://api.openai.com/v1', '', 'MEDIUM', ?, ?, 1, 1, 1, ?)
+            ) VALUES (1, 'gemini', 'gemini-2.5-flash', 'https://api.openai.com/v1', '', 'MEDIUM', ?, ?, 1, 1, 1, ?)
             """,
             (
                 "你是资深量化风控审核官。请基于策略信号、盈亏比(R:R)、交易对市场环境与⑤风险管理约束，"
@@ -478,7 +479,7 @@ def _seed_defaults(conn: sqlite3.Connection) -> None:
                 0.84,
                 "APPROVED",
                 "盈亏比 2.33 显著高于 1.80 门槛，短周期动量与主趋势一致，符合单笔 1.5% 风控约束，准予向多交易所扇出执行。",
-                "gemini-4-hydrogen",
+                "gemini-2.5-flash",
                 "单仓 10.0% <= 15.0% · 单笔风险 1.20% <= 1.50%",
                 now,
             ),
@@ -505,7 +506,7 @@ def _seed_defaults(conn: sqlite3.Connection) -> None:
                 0.76,
                 "APPROVED",
                 "均值偏离达到 2.1σ 阈值且盈亏比 2.22 达标，通过风控校验。",
-                "gemini-4-hydrogen",
+                "gemini-2.5-flash",
                 "单仓 6.0% <= 15.0% · 单笔风险 0.90% <= 1.50%",
                 now,
             ),
@@ -819,7 +820,7 @@ def update_llm_config(payload: Dict[str, Any]) -> Dict[str, Any]:
                 """,
                 (
                     provider,
-                    str(payload.get("model_name", cur["model_name"])).strip() or "gemini-4-hydrogen",
+                    str(payload.get("model_name", cur["model_name"])).strip() or "gemini-2.5-flash",
                     str(payload.get("endpoint_url", cur["endpoint_url"])).strip(),
                     final_key,
                     str(payload.get("thinking_level", cur["thinking_level"])).strip() or "MEDIUM",

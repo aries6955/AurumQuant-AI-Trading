@@ -2,6 +2,8 @@ import http.cookiejar
 import json
 import os
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -87,13 +89,19 @@ def wait_ready(proc: subprocess.Popen, seconds: int = 45, base: str = "") -> boo
     return False
 
 
+def port_busy(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(0.3)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
 def stop(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
     if os.name == "nt":
         subprocess.run(f"taskkill /F /T /PID {proc.pid}", shell=True, capture_output=True)
     else:
-        proc.terminate()
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
@@ -119,10 +127,14 @@ def prod_check(npm: str, npx: str) -> None:
             "GATE_FILE": os.path.join(tempfile.mkdtemp(prefix="aurum-prodgate-"), ".access.json"),
         }
     )
+    for port in (port, pyport):
+        if port_busy(port):
+            record("生产端口占用检查", False, f"127.0.0.1:{port} 已被占用")
+            return
     proc = subprocess.Popen(
         f'"{npx}" tsx server.ts', cwd=ROOT, shell=True, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"),
     )
     try:
         if not wait_ready(proc, base=base):
@@ -163,10 +175,14 @@ def main() -> int:
         }
     )
     env.pop("NODE_ENV", None)
+    for port in (PORT, PY_PORT):
+        if port_busy(port):
+            record("端口占用检查", False, f"127.0.0.1:{port} 已被占用,先停掉旧进程再跑")
+            return 1
     proc = subprocess.Popen(
         f'"{npx}" tsx server.ts', cwd=ROOT, shell=True, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"),
     )
     try:
         if not wait_ready(proc):

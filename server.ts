@@ -232,7 +232,7 @@ async function bootstrap(): Promise<void> {
     }
 
     try {
-      const model = String(req.body?.model || 'gemini-4-hydrogen');
+      const model = String(req.body?.model || 'gemini-2.5-flash');
       const prompt = String(req.body?.prompt || '');
       const systemInstruction = String(req.body?.systemInstruction || '');
       const responseMimeType = req.body?.responseMimeType ? String(req.body.responseMimeType) : undefined;
